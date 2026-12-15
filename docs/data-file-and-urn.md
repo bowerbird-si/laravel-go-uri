@@ -19,7 +19,7 @@ For binary streams and trusted local files:
 
 - `uri.FromReader(r, maxBytes)` reads up to `maxBytes`, detects the MIME type, and returns a base64-encoded `data:` URI (returning `uri.ErrLimitExceeded` if the stream exceeds `maxBytes`).
 - `uri.FromFileContents(path)` reads a trusted local file into a base64 `data:` URI.
-- `u.WriteDataTo(w)` streams decoded bytes to an `io.Writer`, and `u.ToFileContents(dest)` writes them to a trusted destination path.
+- `u.WriteDataTo(w)` writes decoded bytes to an `io.Writer`, and `u.ToFileContents(dest)` writes them to a trusted destination path.
 
 Never pass untrusted user-controlled paths to `FromFileContents` or `ToFileContents`.
 
@@ -49,7 +49,7 @@ fmt.Println(urn.ToRFC2141())        // urn:EXAMPLE:animal:ferret:nose
 ```
 
 - Modify parts immutably with `WithNID`, `WithNSS`, `WithRComponent`, `WithQComponent`, and `WithFComponent`.
-- Compare with `urn.Equals(other, uri.URNComparisonExcludeComponents)` (RFC 8141 URN-equivalence ignoring `r`, `q`, and `f` components) or `uri.URNComparisonIncludeComponents`.
+- Compare with `urn.Equals(other, uri.ExcludeComponents)` (RFC 8141 URN-equivalence ignoring `r`, `q`, and `f` components) or `uri.IncludeComponents`.
 - Expand a URN's components into a target URI with `urn.Resolve(template)` using `{nid}`, `{nss}`, `{r_component}`, `{q_component}`, and `{f_component}`.
 
 ## Query strings and key-value pairs
@@ -67,5 +67,5 @@ rebuilt, err := uri.BuildQuery(pairs, uri.RFC3986Query())
 ```
 
 - Use `uri.NewKeyValueConverter(separator)`, `uri.RFC3986Query()`, `uri.RFC1738Query()`, or `uri.FormDataQuery()` for custom separators and encoding maps (`+` vs `%20`).
-- Use `uri.ExtractQuery` with `uri.QueryExtractUnmangled`, `uri.QueryExtractLossless`, or `uri.QueryExtractNative` to expand bracketed PHP query syntax (`filter[status][]=open`). Nesting depth is bounded and returns `uri.ErrLimitExceeded` when exceeded.
-- Use `uri.ComposeQuery` with `uri.QueryComposeNative`, `uri.QueryComposeCompatible`, `uri.QueryComposeSafe`, `uri.QueryComposeEnumCompatible`, or `uri.QueryComposeEnumLenient`.
+- Use `uri.ExtractQuery` with `uri.QueryUnmangled`, `uri.QueryLossless`, or `uri.QueryNative` to expand bracketed PHP query syntax (`filter[status][]=open`). Nesting depth is bounded and returns `uri.ErrLimitExceeded` when exceeded.
+- Use `uri.ComposeQuery` with `uri.ComposeNative`, `uri.ComposeCompatible`, `uri.ComposeSafe`, `uri.ComposeEnumCompatible`, or `uri.ComposeEnumLenient`.

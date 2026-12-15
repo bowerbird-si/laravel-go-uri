@@ -2,11 +2,11 @@
 
 Diagnose common parsing errors, port boundary differences, IDNA validation failures, and redirect rejections in `laravel-go-uri`.
 
-## `Builder.Port(65535)` fails while `ParseHTTP` accepts port 65535
+## `Builder.Build()` rejects port 65535 while `ParseHTTP` accepts it
 
-- **Symptom:** `uri.NewBuilder().Port(uri.IntPtr(65535))` returns `uri.ErrSyntax`, while `uri.ParseHTTP("https://example.test:65535")` succeeds.
-- **Cause:** This matches `league/uri` 7.10.1 exactly: PHP's `Builder::port()` checks `$port >= 0 && $port < 65535`, whereas `Http` accepts `0..=65535` and `Uri` accepts any non-negative integer.
-- **Fix:** Use `uri.FromComponents` or `uri.ParseHTTP` if you need port `65535`, or check ports against `0..65535` before building.
+- **Symptom:** `uri.NewBuilder().Port(uri.IntPtr(65535)).Build()` (and `.Guard()`) returns `uri.ErrSyntax`, while `uri.ParseHTTP("https://example.test:65535")` succeeds.
+- **Cause:** This matches `league/uri` 7.10.1: `Builder.Port` returns the builder for chaining, and `Build` / `Guard` enforce `$port >= 0 && $port < 65535` (accepting `0..65534`), whereas `Http` accepts `0..65535` and `Uri` accepts any non-negative integer.
+- **Fix:** Use `uri.FromComponents` or `uri.ParseHTTP` if you need port `65535`, or check ports against `0..65534` before calling `Builder.Build()`.
 
 ## `URI.Resolve("http:g")` returns `ErrSyntax` while `ResolveString` succeeds
 

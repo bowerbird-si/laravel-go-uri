@@ -16,7 +16,7 @@ text = "Expands and reverse-extracts Levels 1–4 URI templates with typed gette
 
 [[feature]]
 title = "Data, file, URN, and query tools"
-text = "Supports RFC 2397 data: URIs, Unix/Windows/RFC 8089 file: URIs, RFC 8141 URNs, and order-preserving query string parsing, extraction, and composition."
+text = "Supports RFC 2397 data: URIs, Unix/Windows/RFC 8089 file: URIs, RFC 8141 URNs, order-preserving query parsing and pair building, and deterministic map composition."
 
 [[feature]]
 title = "Laravel for Go adapter and redirect guard"

@@ -211,6 +211,12 @@ func parseBaseURI(s string) (URI, error) {
 // Resolve resolves a reference and retains the wrapper. PHP equivalent: League\Uri\BaseUri::resolve.
 func (b BaseURI) Resolve(reference string) (BaseURI, error) {
 	u, err := b.URI.Resolve(reference)
+	if err != nil || u.c.Host == nil {
+		return BaseURI{u}, err
+	}
+	if host := canonicalOriginHost(*u.c.Host); host != *u.c.Host {
+		u, err = u.WithHost(&host)
+	}
 	return BaseURI{u}, err
 }
 

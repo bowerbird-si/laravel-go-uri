@@ -51,6 +51,20 @@ func TestIPv6OriginIdentity(t *testing.T) {
 			t.Errorf("expected cross-origin comparison for %q and %q", left, right)
 		}
 	}
+	base, err := NewBaseURI("https://example.test/docs/")
+	if err != nil {
+		t.Fatalf("NewBaseURI: %v", err)
+	}
+	resolved, err := base.Resolve("http://[2002:7f00:0001:0000:0000:0000:0000:0001]/api")
+	if err != nil {
+		t.Fatalf("BaseURI.Resolve: %v", err)
+	}
+	if got := value(resolved.Host()); got != "[2002:7f00:1::1]" {
+		t.Errorf("BaseURI.Resolve host = %q, want [2002:7f00:1::1]", got)
+	}
+	if resolved.String() != "http://[2002:7f00:1::1]/api" {
+		t.Errorf("BaseURI.Resolve string = %q", resolved.String())
+	}
 }
 
 func TestRedirectAndPathGuards(t *testing.T) {
