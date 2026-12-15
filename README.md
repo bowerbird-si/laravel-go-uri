@@ -55,13 +55,19 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 
 ## Differences from PHP
 
-Go errors expose an operation and a category while omitting raw URI inputs that may contain credentials.
-The default IDNA profile checks ASCII label hyphens. Passing an explicit IDNA option set permits plain
-ASCII edge hyphens as PHP does.
+- **Credential-free error messages:** Go errors return `*uri.Error` with an operation name and static category (`ErrSyntax`, `ErrConversionFailed`, `ErrTemplateExpansion`, `ErrTemplateExtraction`, `ErrLimitExceeded`) while omitting raw URI inputs that may contain passwords.
+- **Default IDNA hyphen checks:** The default UTS #46 profile checks ASCII label hyphens. Passing an explicit `uri.IDNAOption` set permits plain ASCII edge hyphens as PHP does.
+- **Bounded extraction and nesting:** `Template.Extract` enforces a backtracking budget and `ExtractQuery` enforces a maximum bracket nesting depth (`uri.ErrLimitExceeded`).
+- **RE2 regular expressions in `URLPattern`:** Custom regex groups compile with Go's linear-time RE2 engine rather than PCRE, rejecting lookarounds and backreferences at compile time with `uri.ErrSyntax`.
+- **Scope:** `league/uri-components` (query and path modifier value objects) is out of scope for `v0.1.0`.
 
 ## Installation and configuration
 
-See the [guide](https://github.com/bowerbird-si/laravel-go-uri/blob/main/docs/index.md).
+```sh
+go get github.com/bowerbird-si/laravel-go-uri
+```
+
+Import `github.com/bowerbird-si/laravel-go-uri` for the framework-free core package, or `github.com/bowerbird-si/laravel-go-uri/laraveluri` to register `laraveluri.New()` and validation rules in a Laravel for Go application. See the [guide](https://github.com/bowerbird-si/laravel-go-uri/blob/main/docs/index.md).
 
 ## Compatibility
 
@@ -72,7 +78,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-uri/blob/main/docs/in
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-49 tests · 323 PHP fixtures · 9 fuzz targets (counted by `kit readme`)
+55 tests · 323 PHP fixtures · 9 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
@@ -90,7 +96,7 @@ sure, open an issue first.
 
 ## Credits
 
-Based on [league/uri](https://github.com/thephpleague/uri). Its licence notice is in [NOTICE](NOTICE).
+Based on [`league/uri`](https://github.com/thephpleague/uri) and [`league/uri-interfaces`](https://github.com/thephpleague/uri-interfaces). Their licence notices are in [NOTICE](NOTICE).
 
 ## Status and licence
 

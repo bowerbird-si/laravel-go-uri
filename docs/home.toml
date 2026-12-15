@@ -1,0 +1,72 @@
+tagline = "Go port of league/uri: RFC 3986/3987 URI parser, builder, normaliser, resolver, and RFC 6570 templates."
+lead = "Ships a framework-free core package (uri) covering RFC 3986/3987 parsing, normalisation, resolution, relativisation, IDN, IPv4/IPv6 host conversion, data:/file:/urn: URIs, query strings, RFC 6570 templates, and RE2 URL patterns, plus a Laravel for Go adapter (laraveluri) with startup URI policy and open-redirect validation rules. Verified against 323 PHP-generated fixtures."
+install = "go get github.com/bowerbird-si/laravel-go-uri"
+
+[[feature]]
+title = "RFC 3986/3987 fidelity beyond net/url"
+text = "Distinguishes empty from absent components (scheme, userinfo, host, port, query, fragment), strips scheme default ports, and validates scheme-specific rules."
+
+[[feature]]
+title = "Host and IP normalisation"
+text = "Converts UTS #46 IDNs, non-canonical IPv4 forms (octal, hex, integer, shorthand, mapped, 6to4), and IPv6 addresses with RFC 6874 link-local zone ID checks."
+
+[[feature]]
+title = "RFC 6570 templates and URL patterns"
+text = "Expands and reverse-extracts Levels 1–4 URI templates with typed getters and bounded backtracking, and compiles WHATWG-style URL patterns to linear-time RE2."
+
+[[feature]]
+title = "Data, file, URN, and query tools"
+text = "Supports RFC 2397 data: URIs, Unix/Windows/RFC 8089 file: URIs, RFC 8141 URNs, and order-preserving query string parsing, extraction, and composition."
+
+[[feature]]
+title = "Laravel for Go adapter and redirect guard"
+text = "Provides laraveluri.Package, URI_* environment configuration, RequestURI extraction, and form validation rules for URIs, safe redirects, URNs, and templates."
+
+[[feature]]
+title = "Verified against 323 PHP fixtures"
+text = "Covers all 64 abilities of league/uri 7.10.1 and league/uri-interfaces 7.10.1 at full parity, backed by security tests and 9 Go fuzz targets."
+
+[[example]]
+title = "Parse, resolve, and normalise URIs"
+text = "Preserve empty-vs-absent components and resolve relative references per RFC 3986."
+lang = "go"
+code = '''
+u, err := uri.Parse("https://example.test/a%20b?")
+if err != nil {
+	return err
+}
+fmt.Println(*u.Host(), u.HasQuery()) // example.test true
+
+cover, err := uri.Resolve("../cover.png", "https://example.test/books/one/")
+fmt.Println(cover) // https://example.test/books/cover.png
+'''
+
+[[example]]
+title = "Expand and extract RFC 6570 templates"
+text = "Expand Level 1–4 URI templates and extract typed variables back out."
+lang = "go"
+code = '''
+tmpl, err := uri.ParseTemplate("https://example.test/books{/id}{?edition}")
+if err != nil {
+	return err
+}
+u, err := tmpl.Expand(uri.Variables{
+	"id":      uri.StringValue("12"),
+	"edition": uri.StringValue("second edition"),
+})
+fmt.Println(u) // https://example.test/books/12?edition=second%20edition
+'''
+
+[[example]]
+title = "Validate URIs and safe redirects in Laravel for Go"
+text = "Register laraveluri.New() and attach validation rules to form fields."
+lang = "go"
+code = '''
+check := laraveluri.Rule().Schemes("https").Hosts("example.test")
+field := validation.Field{
+	Path:    "link",
+	Value:   "https://example.test/books",
+	Present: true,
+}
+fmt.Println(check.Validate(context.Background(), field) == nil) // true
+'''
