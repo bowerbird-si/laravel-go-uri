@@ -143,6 +143,11 @@ func assertFixtureResult(t *testing.T, want fixtureResult, got any, err error) {
 		assertFixtureResult(t, out.URI, r.uri.String(), r.err)
 		return
 	}
+	if r, ok := got.(fixtureIPv4); ok {
+		expected := fixtureDecode[fixtureIPv4](t, want.Value)
+		assertFixtureIPv4(t, r, expected)
+		return
+	}
 	raw, err := json.Marshal(got)
 	if err != nil {
 		t.Fatal(err)
@@ -381,6 +386,39 @@ func fixtureConvertedIP(s string, ok bool) *string {
 	return &s
 }
 
+type fixtureIPv4 struct {
+	IsIPv4      bool    `json:"is_ipv4"`
+	Decimal     *string `json:"decimal"`
+	Octal       *string `json:"octal"`
+	Hexadecimal *string `json:"hexadecimal"`
+	SixToFour   *string `json:"ipv6_6to4"`
+	Mapped      *string `json:"ipv6_mapped"`
+}
+
+func assertFixtureIPv4(t *testing.T, got, want fixtureIPv4) {
+	t.Helper()
+	// League URI omits octet padding. Require a fixed-width hex value
+	// that round-trips to the fixture's decimal address.
+	if want.Decimal == nil {
+		if got.Hexadecimal != nil {
+			t.Errorf("hexadecimal = %q for an invalid IPv4 address", *got.Hexadecimal)
+		}
+	} else {
+		hex := value(got.Hexadecimal)
+		decimal, ok := IPv4ToDecimal(hex)
+		if len(hex) != 10 || !strings.HasPrefix(hex, "0x") ||
+			strings.Trim(hex[2:], "0123456789abcdef") != "" || !ok || decimal != *want.Decimal {
+			t.Errorf("hexadecimal = %q, want eight hex digits encoding %q", hex, *want.Decimal)
+		}
+	}
+	got.Hexadecimal, want.Hexadecimal = nil, nil
+	if !reflect.DeepEqual(got, want) {
+		actual, _ := json.Marshal(got)
+		expected, _ := json.Marshal(want)
+		t.Errorf("got  %s\nwant %s", actual, expected)
+	}
+}
+
 func fixtureIDNAErrors(r IDNAResult) []string {
 	names := [...]string{
 		"EMPTY_LABEL", "LABEL_TOO_LONG", "DOMAIN_NAME_TOO_LONG", "LEADING_HYPHEN", "TRAILING_HYPHEN",
@@ -434,10 +472,13 @@ func runHostFixture(c fixtureCall) (any, error) {
 		r := IDNAToUnicode(c.str("domain"))
 		return map[string]any{"domain": r.Domain(), "has_errors": r.HasErrors(), "errors": fixtureIDNAErrors(r), "is_idn": IsIDN(c.str("domain"))}, nil
 	case "ipv4.convert":
-		return map[string]any{
-			"is_ipv4": IsIPv4(raw), "decimal": fixtureConvertedIP(IPv4ToDecimal(raw)), "octal": fixtureConvertedIP(IPv4ToOctal(raw)),
-			"hexadecimal": fixtureConvertedIP(IPv4ToHex(raw)), "ipv6_6to4": fixtureConvertedIP(IPv4ToIPv66to4(raw)),
-			"ipv6_mapped": fixtureConvertedIP(IPv4ToIPv6Mapped(raw)),
+		return fixtureIPv4{
+			IsIPv4:      IsIPv4(raw),
+			Decimal:     fixtureConvertedIP(IPv4ToDecimal(raw)),
+			Octal:       fixtureConvertedIP(IPv4ToOctal(raw)),
+			Hexadecimal: fixtureConvertedIP(IPv4ToHex(raw)),
+			SixToFour:   fixtureConvertedIP(IPv4ToIPv66to4(raw)),
+			Mapped:      fixtureConvertedIP(IPv4ToIPv6Mapped(raw)),
 		}, nil
 	case "ipv6.convert":
 		return map[string]any{"is_ipv6": IsIPv6(raw), "compress": IPv6Compress(raw), "expand": IPv6Expand(raw), "normalize": IPv6Normalize(raw)}, nil
@@ -533,7 +574,11 @@ func runQueryFixture(c fixtureCall) (any, error) {
 		return fixturePHPMap(out), err
 	case "query_string.compose":
 		mode := map[string]QueryComposeMode{"compatible": ComposeCompatible, "safe": ComposeSafe}[c.str("mode")]
-		return fixtureOutput(ComposeQueryWithConverter(fixtureArg[map[string]any](c, "data"), converter, mode))
+		data := fixtureArg[map[string]any](c, "data")
+		if encoding := c.str("encoding"); (encoding == "" || encoding == "rfc1738") && c.ptr("separator") == nil {
+			return fixtureOutput(ComposeQuery(data, mode))
+		}
+		return fixtureOutput(ComposeQueryWithConverter(data, converter, mode))
 	default:
 		return c.unknown()
 	}

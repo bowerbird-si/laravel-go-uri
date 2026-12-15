@@ -258,15 +258,15 @@ func TestRedirectAndURIRejectUnexpectedDestinations(t *testing.T) {
 func TestCanonicalHostComparisons(t *testing.T) {
 	t.Parallel()
 	svc := testService(t, func(cfg *laraveluri.Config) {
-		cfg.AllowedHosts = []string{"0177.0.0.1", "bücher.test", "2001:db8::1"}
+		cfg.AllowedHosts = []string{"0177.0.0.1", "bücher.test", "2001:db8::1", "[::ffff:127.0.0.1]"}
 	})
 	for _, tc := range [][2]string{
 		{"https://0x7f000001/", "https://127.0.0.1/"},
 		{"https://0177.0.0.1/", "https://127.0.0.1/"},
-		{"https://[::ffff:127.0.0.1]/", "https://127.0.0.1/"},
 		{"https://%31%32%37.0.0.1/", "https://127.0.0.1/"},
 		{"https://B%C3%BCcher.test/", "https://xn--bcher-kva.test/"},
 		{"https://[2001:0DB8:0:0:0:0:0:1]/", "https://[2001:db8::1]/"},
+		{"https://[::FFFF:7f00:1]/", "https://[::ffff:127.0.0.1]/"},
 	} {
 		v, err := svc.ValidateURI(tc[0])
 		assertURI(t, v, err, tc[1])
@@ -279,9 +279,79 @@ func TestCanonicalHostComparisons(t *testing.T) {
 		}
 	}
 
-	origin := testService(t, func(cfg *laraveluri.Config) { cfg.BaseURI = "https://[::ffff:127.0.0.1]:443/" })
-	value, err := origin.ValidateRedirect("https://0x7f.1/books")
-	assertURI(t, value, err, "https://127.0.0.1/books")
+}
+
+func TestIPv6DestinationIdentity(t *testing.T) {
+	t.Parallel()
+	for _, pair := range [][2]string{
+		{"[2002:7f00:1::1]", "[2002:7f00:1::2]"},
+		{"127.0.0.1", "[::ffff:127.0.0.1]"},
+		{"[::ffff:127.0.0.1]", "127.0.0.1"},
+	} {
+		approved, disallowed := "https://"+pair[0]+"/", "https://"+pair[1]+"/"
+		allowlist := testService(t, func(cfg *laraveluri.Config) { cfg.AllowedHosts = []string{pair[0]} })
+		origin := testService(t, func(cfg *laraveluri.Config) { cfg.BaseURI = approved })
+		if _, err := allowlist.ValidateURI(disallowed); err == nil {
+			t.Errorf("host allowlist for %q accepted %q", approved, disallowed)
+		}
+		for _, svc := range []*laraveluri.Service{allowlist, origin} {
+			value, err := svc.ValidateRedirect(approved)
+			assertURI(t, value, err, approved)
+			if _, err := svc.ValidateRedirect(disallowed); err == nil {
+				t.Errorf("redirect policy for %q accepted %q", approved, disallowed)
+			}
+		}
+	}
+}
+
+func TestRuleHostSpelling(t *testing.T) {
+	t.Parallel()
+	hosts := []string{"192.0.2.1", "127.0.0.1", "[::1]", "[2001:db8::1]", "example.test", "xn--bcher-kva.test", "k.example"}
+	svc := testService(t, func(cfg *laraveluri.Config) { cfg.AllowedHosts = hosts })
+	rules := []validation.Rule{
+		laraveluri.Rule().Hosts(hosts...),
+		laraveluri.RedirectRule().AllowHosts(hosts...),
+	}
+	for _, tc := range []struct {
+		host, canonical string
+		pass            bool
+	}{
+		{"0300.0.2.1", "192.0.2.1", false},
+		{"3221225985", "192.0.2.1", false},
+		{"0xc0000201", "192.0.2.1", false},
+		{"127.1", "127.0.0.1", false},
+		{"192.0.2.1.", "192.0.2.1", false},
+		{"[0:0:0:0:0:0:0:1]", "[::1]", false},
+		{"%65xample.test", "example.test", false},
+		{"bücher.test", "xn--bcher-kva.test", false},
+		{"K.example", "k.example", false},
+		{"[::ffff:192.0.2.1]", "", false},
+		{"192.0.2.1", "192.0.2.1", true},
+		{"[::1]", "[::1]", true},
+		{"[2001:DB8::1]", "[2001:db8::1]", true},
+		{"example.test", "example.test", true},
+		{"EXAMPLE.TEST", "example.test", true},
+	} {
+		t.Run(tc.host, func(t *testing.T) {
+			raw := "https://" + tc.host + "/"
+			field := validation.Field{Path: "value", Present: true, Value: raw}
+			for _, rule := range rules {
+				if err := rule.Validate(t.Context(), field); (err == nil) != tc.pass {
+					t.Errorf("%T.Validate(%q) = %v, want accepted = %t", rule, raw, err, tc.pass)
+				}
+			}
+			for _, validate := range []func(string) (*uri.URI, error){svc.ValidateURI, svc.ValidateRedirect} {
+				got, err := validate(raw)
+				if tc.canonical == "" {
+					if err == nil {
+						t.Errorf("service accepted %q", raw)
+					}
+				} else {
+					assertURI(t, got, err, "https://"+tc.canonical+"/")
+				}
+			}
+		})
+	}
 }
 
 func TestValidationRulesInRequest(t *testing.T) {

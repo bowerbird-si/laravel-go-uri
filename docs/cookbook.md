@@ -64,7 +64,7 @@ func (f *WebhookSubscription) Rules() validation.Rules {
 }
 ```
 
-**How it works and pitfalls:** `URIRule` canonicalises the host (decoding unreserved percent-encoding, converting IDNs with UTS #46, and unmapping IPv4-mapped IPv6 literals) before matching `Hosts`. For SSRF protection against private networks, also validate the resolved IP address at dial time to defend against DNS rebinding.
+**How it works and pitfalls:** Because `URIRule` returns only pass or fail without rewriting the bound struct field, it rejects non-canonical host spellings (such as octal, hexadecimal, integer, or shorthand IPv4 aliases, uncompressed IPv6, or percent-encoded ASCII hostnames) so downstream HTTP clients see the exact host that passed validation. If you want to accept and normalise aliases instead, call `canonical, err := laraveluri.From(r).ValidateURI(form.Endpoint)` and send requests to `canonical.String()`. For SSRF protection against private networks, also validate the resolved IP address at dial time to defend against DNS rebinding.
 
 ## Expand and reverse-extract RFC 6570 API templates
 

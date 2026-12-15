@@ -93,7 +93,11 @@ var templateOperators = map[byte]templateOperator{
 
 var templateName = regexp.MustCompile(`^(?:[A-Za-z0-9_]|%[0-9A-Fa-f]{2})+(?:\.(?:[A-Za-z0-9_]|%[0-9A-Fa-f]{2})+)*$`)
 
-const templateStepLimit = 100_000
+const (
+	templateStepLimit    = 100_000
+	maxExtractInputBytes = 100_000
+	maxExtractByteWork   = 1 << 20
+)
 
 // ParseTemplate parses an RFC 6570 template. PHP equivalent: League\Uri\UriTemplate::__construct.
 //
@@ -107,6 +111,9 @@ func ParseTemplate(raw string, defaults ...Variables) (Template, error) {
 	seen := map[string]bool{}
 	for raw != "" {
 		literal, rest, found := strings.Cut(raw, "{")
+		if strings.ContainsRune(literal, '}') {
+			return Template{}, err
+		}
 		literal = encode(literal, reserved, true)
 		if literal != "" {
 			t.tokens = append(t.tokens, templateToken{literal: literal})
@@ -568,6 +575,7 @@ func (r ExtractionResult) Reasons() []ExtractionErrorReason {
 
 type templateSearch struct {
 	remaining int
+	byteWork  int
 	captures  map[string]ExtractedValue
 }
 
@@ -580,6 +588,19 @@ func (s *templateSearch) charge(n int) bool {
 	return true
 }
 
+func (s *templateSearch) chargeBytes(n int) bool {
+	if n > s.byteWork {
+		s.remaining = -1
+		return false
+	}
+	s.byteWork -= n
+	return true
+}
+
+func (s *templateSearch) hasPrefix(input, prefix string) bool {
+	return len(input) >= len(prefix) && s.chargeBytes(len(prefix)) && strings.HasPrefix(input, prefix)
+}
+
 func (t Template) search(s *templateSearch, index int, input string) bool {
 	if !s.charge(1) {
 		return false
@@ -589,7 +610,7 @@ func (t Template) search(s *templateSearch, index int, input string) bool {
 	}
 	token := t.tokens[index]
 	if token.expression == nil {
-		return strings.HasPrefix(input, token.literal) && t.search(s, index+1, input[len(token.literal):])
+		return s.hasPrefix(input, token.literal) && t.search(s, index+1, input[len(token.literal):])
 	}
 	e := token.expression
 	limit := len(input)
@@ -597,6 +618,9 @@ func (t Template) search(s *templateSearch, index int, input string) bool {
 		start := 0
 		if e.op.first != "" && strings.HasPrefix(input, e.op.first) {
 			start = 1
+		}
+		if !s.chargeBytes(len(input) - start) {
+			return false
 		}
 		if i := strings.IndexAny(input[start:], "?#"); i >= 0 {
 			limit = start + i
@@ -617,7 +641,7 @@ func (t Template) search(s *templateSearch, index int, input string) bool {
 		}
 		if index+1 < len(t.tokens) {
 			next := t.tokens[index+1]
-			if next.expression == nil && !strings.HasPrefix(input[end:], next.literal) {
+			if next.expression == nil && !s.hasPrefix(input[end:], next.literal) {
 				continue
 			}
 		}
@@ -881,11 +905,11 @@ func captureTemplateValue(v templateVar, parts []string, op templateOperator) (E
 // Extract matches the template with a bounded search. PHP equivalent: League\Uri\UriTemplate::extract.
 func (t Template) Extract(input string) (ExtractionResult, error) {
 	r := ExtractionResult{names: t.names}
+	if len(t.tokens) > 512 || len(input) > maxExtractInputBytes {
+		return r, failure("extract URI template", ErrLimitExceeded)
+	}
 	if hasControl(input) {
 		return r, failure("extract URI template", ErrSyntax)
-	}
-	if len(t.tokens) > 512 || len(input) > templateStepLimit {
-		return r, failure("extract URI template", ErrLimitExceeded)
 	}
 	for i, token := range t.tokens {
 		if i == 0 || token.expression == nil || t.tokens[i-1].expression == nil {
@@ -896,7 +920,11 @@ func (t Template) Extract(input string) (ExtractionResult, error) {
 			return r, nil
 		}
 	}
-	s := templateSearch{remaining: templateStepLimit, captures: make(map[string]ExtractedValue)}
+	s := templateSearch{
+		remaining: templateStepLimit,
+		byteWork:  maxExtractByteWork,
+		captures:  make(map[string]ExtractedValue),
+	}
 	if t.search(&s, 0, input) {
 		r.captures = s.captures
 		return r, nil

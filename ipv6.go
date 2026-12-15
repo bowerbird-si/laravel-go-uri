@@ -18,7 +18,9 @@ func parseIPLiteral(host string) (netip.Addr, string, error) {
 		return netip.Addr{}, "", invalid
 	}
 	if scoped {
-		if !addr.IsLinkLocalUnicast() || !strings.HasPrefix(zone, "25") || len(zone) == 2 {
+		b := addr.As16()
+		linkLocal := !addr.Is4In6() && b[0] == 0xfe && b[1]&0xc0 == 0x80
+		if !linkLocal || !strings.HasPrefix(zone, "25") || len(zone) == 2 {
 			return netip.Addr{}, "", invalid
 		}
 		zone = zone[2:]

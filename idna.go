@@ -122,17 +122,23 @@ func idnaConvert(s string, ascii bool, opts []IDNAOption) IDNAResult {
 	// profile and internationalized labels retain the stricter checks.
 	checkHyphens := len(opts) == 0 || nonASCII(s) || strings.Contains(asciiLower(s), "xn--")
 	profile := idnaProfile(o, o&flag == 0, ascii, checkHyphens)
-	var domain string
-	var err error
+	convert := (*idna.Profile).ToUnicode
 	if ascii {
-		domain, err = profile.ToASCII(s)
-	} else {
-		domain, err = profile.ToUnicode(s)
+		convert = (*idna.Profile).ToASCII
 	}
+	domain, err := convert(profile, s)
 	r := IDNAResult{domain: domain}
 	if err != nil || !utf8.ValidString(s) || strings.ContainsAny(domain, ":/?#[]@\\% ") || hasControl(domain) {
 		r.domain = s
 		r.issues = idnaIssues(s, domain, ascii, o)
+		if err != nil && o&IDNACheckBidi != 0 {
+			// Retry with bidi validation disabled to identify bidi failures
+			// through the profile API.
+			withoutBidi := idnaProfile(o&^IDNACheckBidi, o&flag == 0, ascii, checkHyphens)
+			if _, otherErr := convert(withoutBidi, s); otherErr == nil {
+				r.issues = []IDNAError{IDNABidi}
+			}
+		}
 		if len(r.issues) == 0 {
 			r.issues = []IDNAError{IDNADisallowed}
 		}

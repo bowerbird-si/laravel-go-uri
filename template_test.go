@@ -2,8 +2,10 @@
 package uri
 
 import (
+	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -53,6 +55,57 @@ func TestRFC6570Levels(t *testing.T) {
 		if _, err := ParseTemplate(bad); err == nil {
 			t.Errorf("accepted %q", bad)
 		}
+	}
+}
+
+func TestTemplateDefaultVariablesAccessor(t *testing.T) {
+	want := Variables{"id": StringValue("42"), "tags": ListValue("go", "uri")}
+	tmpl, err := ParseTemplate("/books{/id}{?tags*}", Variables{
+		"id": want["id"], "tags": want["tags"], "ignored": StringValue("unused"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaults := tmpl.DefaultVariables()
+	if !reflect.DeepEqual(defaults, want) {
+		t.Fatalf("defaults = %#v, want %#v", defaults, want)
+	}
+	delete(defaults, "id")
+	if got := tmpl.DefaultVariables(); !reflect.DeepEqual(got, want) {
+		t.Errorf("mutating returned defaults changed the template: %#v", got)
+	}
+}
+
+func TestTemplateClosingBrace(t *testing.T) {
+	for _, raw := range []string{"item}", "item}{id}", "{id}}"} {
+		if _, err := ParseTemplate(raw); !errors.Is(err, ErrSyntax) {
+			t.Errorf("ParseTemplate(%q) error = %v, want ErrSyntax", raw, err)
+		}
+	}
+	tmpl, err := ParseTemplate("item%7D")
+	if err != nil || !tmpl.Match("item%7D") {
+		t.Fatalf("encoded closing brace did not match: %v", err)
+	}
+}
+
+func TestTemplateExtractionByteLimit(t *testing.T) {
+	longLiteral := strings.Repeat("a", 2000) + "z"
+	for _, tc := range []struct {
+		name, notation, input string
+	}{
+		{"input limit before control scan", "{id}", "\x00" + strings.Repeat("a", maxExtractInputBytes)},
+		{"repeated delimiter scans", "{a}{/b}", strings.Repeat("a", 24) + "/" + strings.Repeat("b", 75_000)},
+		{"repeated literal comparisons", "{+a}" + longLiteral, strings.Repeat("a", 1500) + longLiteral},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tmpl, err := ParseTemplate(tc.notation)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tmpl.Extract(tc.input); !errors.Is(err, ErrLimitExceeded) {
+				t.Errorf("extraction error = %v, want ErrLimitExceeded", err)
+			}
+		})
 	}
 }
 

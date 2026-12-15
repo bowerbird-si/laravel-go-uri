@@ -140,6 +140,17 @@ func TestDataAndFileURI(t *testing.T) {
 	}
 }
 
+func TestRFC8089RootRoundTrip(t *testing.T) {
+	root, err := FromUnixPath("/")
+	if err != nil || value(root.ToRFC8089()) != "file:/" {
+		t.Fatalf("RFC 8089 root = %v, %v", root, err)
+	}
+	roundTrip, err := FromRFC8089(*root.ToRFC8089())
+	if err != nil || roundTrip.String() != "file:///" || value(roundTrip.ToUnixPath()) != "/" {
+		t.Fatalf("round-tripped root = %v, %v", roundTrip, err)
+	}
+}
+
 func TestBuilderHTTPAndBase(t *testing.T) {
 	b := NewBuilder().Path("item").Query(StrPtr(""))
 	u, err := b.BuildWithBase("https://example.test/list/")
@@ -179,7 +190,7 @@ func TestEncoderHostAndIP(t *testing.T) {
 	if got, _ := DecodePath("/a%2fb/%E2%82%AC"); got != "/a%2Fb/€" {
 		t.Errorf("decoded path: %q", got)
 	}
-	for _, row := range [][2]string{{"0x", "0.0.0.0"}, {"010.0.0.1", "8.0.0.1"}, {"192.168.257", "192.168.1.1"}, {"1.2.3.256", "1.2.4.0"}, {"[::ffff:192.168.0.1]", "192.168.0.1"}, {"[2002:c0a8:0001::]", "192.168.0.1"}} {
+	for _, row := range [][2]string{{"0x", "0.0.0.0"}, {"010.0.0.1", "8.0.0.1"}, {"192.168.257", "192.168.1.1"}, {"[::ffff:192.168.0.1]", "192.168.0.1"}, {"[2002:c0a8:0001::]", "192.168.0.1"}} {
 		if s, ok := IPv4ToDecimal(row[0]); !ok || s != row[1] {
 			t.Errorf("convert %q = %q", row[0], s)
 		}
@@ -189,8 +200,14 @@ func TestEncoderHostAndIP(t *testing.T) {
 			t.Errorf("accepted %q", s)
 		}
 	}
-	if got, _ := IPv4ToHex("192.168.0.1"); got != "0xc0a801" {
-		t.Errorf("hex = %q", got)
+	for _, pair := range [][2]string{
+		{"0.0.0.1", "0x00000001"},
+		{"192.0.2.1", "0xc0000201"},
+		{"127.0.0.1", "0x7f000001"},
+	} {
+		if got, ok := IPv4ToHex(pair[0]); !ok || got != pair[1] {
+			t.Errorf("hex for %q = %q, %t", pair[0], got, ok)
+		}
 	}
 	if got, _ := IPv4ToOctal("192.168.0.1"); got != "0300.0250.0000.0001" {
 		t.Errorf("octal = %q", got)
@@ -218,6 +235,36 @@ func TestEncoderHostAndIP(t *testing.T) {
 		if !IDNAToASCII(s).HasErrors() {
 			t.Errorf("valid IDNA %q", s)
 		}
+	}
+}
+
+func TestIPv4FinalLabelWidth(t *testing.T) {
+	for _, tc := range []struct {
+		max, overflow, decimal string
+	}{
+		{"4294967295", "4294967296", "255.255.255.255"},
+		{"1.16777215", "1.16777216", "1.255.255.255"},
+		{"1.2.65535", "1.2.65536", "1.2.255.255"},
+		{"1.2.3.255", "1.2.3.256", "1.2.3.255"},
+	} {
+		if got, ok := IPv4ToDecimal(tc.max); !ok || got != tc.decimal {
+			t.Errorf("IPv4ToDecimal(%q) = %q, %t, want %q", tc.max, got, ok, tc.decimal)
+		}
+		if got, ok := IPv4ToDecimal(tc.overflow); ok {
+			t.Errorf("IPv4ToDecimal(%q) accepted as %q", tc.overflow, got)
+		}
+	}
+}
+
+func TestIDNABidiError(t *testing.T) {
+	const domain = "aא.example"
+	for _, got := range []IDNAResult{IDNAToASCII(domain), IDNAToUnicode(domain)} {
+		if !got.HasError(IDNABidi) {
+			t.Errorf("expected bidi error for %q, got %v", domain, got.Errors())
+		}
+	}
+	if got := IDNAToASCII(domain, IDNA2008ASCIIOptions&^IDNACheckBidi); got.HasErrors() {
+		t.Errorf("bidi check disabled, got %v", got.Errors())
 	}
 }
 

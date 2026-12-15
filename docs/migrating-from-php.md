@@ -66,18 +66,22 @@ expanded, err := tmpl.Expand(uri.Variables{
 
 ## Deliberate differences from PHP
 
-- **Credential-free error messages:** PHP exceptions often interpolate the raw URI string into the exception message. Go returns `*uri.Error` containing the operation name and a static sentinel category (`ErrSyntax`, `ErrConversionFailed`, and so on) without echoing raw URI inputs that may include passwords.
-- **Default IDNA hyphen checks:** The default UTS #46 profile checks ASCII label hyphens. Pass explicit `uri.IDNAOption` flags when you need PHP's permissive plain-ASCII edge-hyphen behaviour.
-- **Resource bounds for untrusted input:** `Template.Extract` enforces a bounded backtracking budget and `ExtractQuery` enforces a maximum bracket nesting depth, returning `uri.ErrLimitExceeded` instead of running without bound.
-- **RE2 regular expressions in `URLPattern`:** Go compiles custom `URLPattern` regular expressions with RE2 (linear-time), so PCRE-only constructs such as lookarounds or backreferences fail at compile time with `uri.ErrSyntax`.
+- **Origin and `BaseURI` IPv6 identity (`uri.origin`, `base_uri.info`):** `URI.Origin()`, `BaseURI`, and `laraveluri` preserve full compressed IPv6 identity for 6to4 (`[2002:...]`) and IPv4-mapped IPv6 (`[::ffff:...]`) hosts instead of collapsing them into IPv4, preventing cross-endpoint origin confusion. Embedded-IPv4 extraction remains available via `IPv4ToDecimal` and `IsIPv4`.
+- **IPv4 strict bounds and round-trip hex (`ipv4.convert`):** `IPv4ToDecimal` enforces WHATWG remaining-byte bounds on the final label without carrying into preceding octets, and `IPv4ToHex` emits a zero-padded 8-digit hexadecimal integer (`0x%08x`) that round-trips cleanly back to the same address.
+- **Control-byte rejection in `DecodeAll` (`encoder.decode`):** `DecodeAll` rejects percent-encoded C0 control bytes (including `%00` NUL) with `uri.ErrSyntax` rather than returning raw control bytes.
+- **Default IDNA hyphen checks (`idna.to_ascii`):** The default UTS #46 profile checks ASCII label hyphens. Pass explicit `uri.IDNAOption` flags when you need PHP's permissive plain-ASCII edge-hyphen behaviour.
+- **Deterministic key order in `ComposeQuery` (`query_string.compose`):** `ComposeQuery` defaults to RFC 1738 encoding like PHP and sorts Go map keys deterministically because Go maps have undefined iteration order. Use `BuildQuery` with `[]uri.QueryPair` when input order matters.
+- **Typed extraction getters (`template.extract_typed`, `url_pattern.result_typed`):** `ExtractionResult` and `ComponentResult` provide string, integer, float, boolean, and host getters, omitting PHP-specific `DateTimeImmutable` and `BackedEnum` getters.
+- **Credential-free error messages:** Go errors return `*uri.Error` containing the operation name and static category (`ErrSyntax`, `ErrConversionFailed`, `ErrTemplateExpansion`, `ErrTemplateExtraction`, `ErrLimitExceeded`) without echoing raw URI inputs that may contain passwords.
+- **Resource bounds and RE2:** `Template.Extract` enforces bounded search steps and scanned bytes and `ExtractQuery` enforces a maximum bracket nesting depth (`uri.ErrLimitExceeded`). `URLPattern` compiles custom regex groups with Go's linear-time RE2 engine rather than PCRE.
 - **No `league/uri-components`:** Query and path modifier value objects from the separate `league/uri-components` package are out of scope for `v0.1.0`.
 
 ## Differences from Go's `net/url`
 
 `laravel-go-uri` does not wrap `net/url.Parse` for parsing because `net/url` diverges from RFC 3986 and `league/uri` in several ways:
 
-- `net/url` collapses an empty query (`?`) or fragment (`#`) unless checked via `ForceQuery`, and cannot distinguish absent vs empty host (`///path` vs `/path`). `uri.Components` uses pointer fields (`*string`, `*int`) to preserve every empty-vs-absent distinction.
-- `net/url.Parse` does not validate scheme-specific rules (`http://`, `data:`, `mailto:`, `blob:`, `urn:`) or strip scheme default ports (`:80` for `http`, `:443` for `https`).
-- `net/url.URL.ResolveReference` does not implement `league/uri`'s full RFC 3986 normalisation, relativisation, IDN, IPv4 octal/hex/mapped conversion, or RFC 6570 templates.
+- While Go 1.27's `net/url` preserves empty queries via `ForceQuery` and distinguishes `/path` from `///path` on round-trip, it drops an empty fragment delimiter (`#`) and does not expose pointer-typed absent-vs-empty fields across all eight RFC 3986 components (`scheme`, `user`, `pass`, `host`, `port`, `path`, `query`, `fragment`).
+- `net/url.Parse` does not enforce scheme-specific validation (`http://`, `data:`, `mailto:`, `blob:`, `urn:`) or strip scheme default ports (`:80` for `http`, `:443` for `https`).
+- `net/url` does not implement `league/uri`'s RFC 3986 normalisation, relativisation, UTS #46 IDNA, IPv4/IPv6 converters, `data:`/`file:`/`urn:` helpers, RFC 6570 templates, or WHATWG-style URL patterns.
 
 Use `uri.FromNetURL(u)` and `u.ToNetURL()` when interoperating with `net/http`.

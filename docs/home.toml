@@ -24,7 +24,7 @@ text = "Provides laraveluri.Package, URI_* environment configuration, RequestURI
 
 [[feature]]
 title = "Verified against 323 PHP fixtures"
-text = "Covers all 64 abilities of league/uri 7.10.1 and league/uri-interfaces 7.10.1 at full parity, backed by security tests and 9 Go fuzz targets."
+text = "Accounts for all 64 abilities of league/uri 7.10.1 and league/uri-interfaces 7.10.1 at full parity (56 covered, 8 documented divergences), backed by security tests and 14 Go fuzz targets."
 
 [[example]]
 title = "Parse, resolve, and normalise URIs"

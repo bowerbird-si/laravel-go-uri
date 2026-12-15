@@ -49,17 +49,20 @@ func ipv4Bytes(s string) ([4]byte, bool) {
 			return octets, false
 		}
 		v, err := strconv.ParseUint(part, base, 32)
-		if err != nil || j < len(parts)-1 && v > 255 {
+		if err != nil {
 			return octets, false
 		}
 		if j == len(parts)-1 {
-			n += v
+			if v >= uint64(1)<<((5-len(parts))*8) {
+				return octets, false
+			}
+			n |= v
 		} else {
-			n += v << uint(24-8*j)
+			if v > 255 {
+				return octets, false
+			}
+			n |= v << (24 - 8*j)
 		}
-	}
-	if n > 0xffffffff {
-		return octets, false
 	}
 	return [4]byte{byte(n >> 24), byte(n >> 16), byte(n >> 8), byte(n)}, true
 }
@@ -88,7 +91,7 @@ func IPv4ToHex(s string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	return fmt.Sprintf("0x%x%x%x%x", b[0], b[1], b[2], b[3]), true
+	return fmt.Sprintf("0x%08x", uint32(b[0])<<24|uint32(b[1])<<16|uint32(b[2])<<8|uint32(b[3])), true
 }
 
 // IPv4ToIPv6Mapped returns a bracketed IPv4-mapped address. PHP equivalent: League\Uri\IPv4\Converter::toIPv6UsingMapping.

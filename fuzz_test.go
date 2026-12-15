@@ -1,6 +1,8 @@
 package uri
 
 import (
+	"bytes"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -73,11 +75,23 @@ func FuzzHostRecord(f *testing.F) {
 
 func FuzzIPv4ToDecimal(f *testing.F) {
 	f.Add("0x7f000001")
+	f.Add("192.0.2.1")
 	f.Add("1.2.3.256")
 	f.Add("0xffffffffffffffff")
 	f.Fuzz(func(t *testing.T, s string) {
-		if got, ok := IPv4ToDecimal(s); ok && !IsIPv4Host(got) {
-			t.Fatalf("invalid IPv4 result %q", got)
+		decimal, ok := IPv4ToDecimal(s)
+		if !ok {
+			return
+		}
+		if !IsIPv4Host(decimal) {
+			t.Fatalf("invalid IPv4 result %q", decimal)
+		}
+		for _, convert := range []func(string) (string, bool){IPv4ToHex, IPv4ToOctal} {
+			encoded, ok := convert(decimal)
+			got, valid := IPv4ToDecimal(encoded)
+			if !ok || !valid || got != decimal {
+				t.Fatalf("IPv4 round trip %q -> %q -> %q", decimal, encoded, got)
+			}
 		}
 	})
 }
@@ -117,6 +131,71 @@ func FuzzTemplateExpandExtract(f *testing.F) {
 			_, _ = tmpl.ExpandString(result.Variables())
 		}
 	})
+}
+
+func FuzzTemplateExtract(f *testing.F) {
+	f.Add("{x}{/y}", "a/b")
+	f.Add("{?key*}", "?key=one&key=two")
+	f.Add("{a}{/b}", strings.Repeat("a", 24)+"/"+strings.Repeat("b", 75_000))
+	f.Add("{id}", strings.Repeat("x", maxExtractInputBytes+1))
+	f.Fuzz(func(t *testing.T, notation, input string) {
+		if len(notation) > maxExtractInputBytes {
+			t.Skip()
+		}
+		tmpl, err := ParseTemplate(notation)
+		if err != nil {
+			return
+		}
+		result, err := tmpl.Extract(input)
+		if len(input) > maxExtractInputBytes || len(tmpl.tokens) > 512 {
+			if !errors.Is(err, ErrLimitExceeded) {
+				t.Fatalf("oversized extraction returned %v", err)
+			}
+		}
+		if err != nil && (result.IsSuccessful() || !errors.Is(err, ErrLimitExceeded) && !errors.Is(err, ErrSyntax)) {
+			t.Fatalf("invalid extraction result for error %v", err)
+		}
+	})
+}
+
+func FuzzDataURI(f *testing.F) {
+	f.Add([]byte("hello world"), "data:,hello%20world")
+	f.Add([]byte{0xff, 0x00, '%'}, "data:application/octet-stream;base64,/wAl")
+	f.Fuzz(func(t *testing.T, payload []byte, raw string) {
+		if len(payload) > 64<<10 || len(raw) > 64<<10 {
+			t.Skip()
+		}
+		u, err := FromData(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkDataURIRoundTrip(t, u, payload)
+
+		if u, err := Parse(raw); err == nil && value(u.Scheme()) == "data" {
+			want, err := u.DataBytes()
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkDataURIRoundTrip(t, u, want)
+		}
+	})
+}
+
+func checkDataURIRoundTrip(t *testing.T, u URI, want []byte) {
+	t.Helper()
+	v, err := Parse(u.String())
+	if err != nil || v.String() != u.String() {
+		t.Fatalf("data URI serialization changed: %q, %v", v, err)
+	}
+	data, err := v.DataBytes()
+	if err != nil || !bytes.Equal(data, want) {
+		t.Fatalf("data payload changed: %x, %v", data, err)
+	}
+	var out bytes.Buffer
+	n, err := v.WriteDataTo(&out)
+	if err != nil || n != len(want) || !bytes.Equal(out.Bytes(), want) {
+		t.Fatalf("data stream changed: wrote %d bytes, %v", n, err)
+	}
 }
 
 func FuzzURLPattern(f *testing.F) {

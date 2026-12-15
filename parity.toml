@@ -202,10 +202,12 @@ tests = [
 [[ability]]
 id = "encoder.decode"
 upstream = "Encoder::decodeAll(), decodeNecessary(), decodeUnreservedCharacters()"
-status = "covered"
+status = "diverged"
 core = true
+reason = "DecodeAll rejects percent-encoded C0 control bytes including %00 (NUL) with ErrSyntax for defence in depth; all non-control decoding matches PHP fixtures."
 tests = [
   "conformance_test.go::TestConformanceEncoder",
+  "security_test.go::TestCredentialRedactionAndControls",
   "testdata/conformance/encoder.json#encoder-decode-all",
   "testdata/conformance/encoder.json#encoder-decode-necessary",
   "testdata/conformance/encoder.json#encoder-decode-unreserved",
@@ -257,8 +259,9 @@ tests = [
 [[ability]]
 id = "idna.to_ascii"
 upstream = "Idna\\Converter::toAscii(), toAsciiOrFail(), Option, Result, Error"
-status = "covered"
+status = "diverged"
 core = true
+reason = "Default IDNA profile enables UTS #46 ASCII label hyphen checks; callers can pass explicit IDNAOption flags to permit plain-ASCII edge hyphens as PHP does."
 tests = [
   "conformance_test.go::TestConformanceHostAndIP",
   "testdata/conformance/host_and_ip.json#idna-to-ascii-german-sharp-s-default",
@@ -280,10 +283,13 @@ tests = [
 [[ability]]
 id = "ipv4.convert"
 upstream = "IPv4\\Converter::isIpv4(), toDecimal(), toOctal(), toHexadecimal()"
-status = "covered"
+status = "diverged"
 core = true
+reason = "IPv4ToHex formats a zero-padded 8-digit 32-bit hexadecimal integer (0x%08x) so hex output round-trips safely via IPv4ToDecimal, and IPv4ToDecimal enforces WHATWG remaining-byte bounds on the final label without carry; all other IPv4 conversions match PHP fixtures."
 tests = [
   "conformance_test.go::TestConformanceHostAndIP",
+  "uri_test.go::TestEncoderHostAndIP",
+  "uri_test.go::TestIPv4FinalLabelWidth",
   "testdata/conformance/host_and_ip.json#ipv4-canonical",
   "testdata/conformance/host_and_ip.json#ipv4-hex-single",
   "testdata/conformance/host_and_ip.json#ipv4-octal-loopback",
@@ -357,7 +363,8 @@ tests = [
 [[ability]]
 id = "query_string.compose"
 upstream = "QueryString::compose(), composeFromValue(), QueryComposeMode"
-status = "covered"
+status = "diverged"
+reason = "ComposeQuery defaults to RFC 1738 encoding like PHP and sorts Go map keys deterministically because Go maps have undefined iteration order; callers needing explicit pair order use BuildQuery."
 tests = [
   "conformance_test.go::TestConformanceQueryString",
   "testdata/conformance/query_string.json#qs-compose-native",
@@ -507,10 +514,12 @@ tests = [
 [[ability]]
 id = "uri.origin"
 upstream = "Uri::getOrigin(), isSameOrigin($uri), isCrossOrigin($uri)"
-status = "covered"
+status = "diverged"
 core = true
+reason = "Preserves full compressed IPv6 host identity for 6to4 and IPv4-mapped IPv6 origins instead of collapsing them to IPv4, preventing cross-endpoint origin confusion."
 tests = [
   "conformance_test.go::TestConformanceUri",
+  "security_test.go::TestIPv6OriginIdentity",
   "testdata/conformance/uri.json#uri-origin-ipv4-hex-same-as-canonical",
   "testdata/conformance/uri.json#uri-origin-ipv6-compressed",
   "testdata/conformance/uri.json#uri-origin-blob-inherits-origin",
@@ -669,9 +678,11 @@ tests = [
 [[ability]]
 id = "base_uri.info"
 upstream = "BaseUri / UriInfo origin, isCrossOrigin, isSameDocument (sorted query), hasIdn, hasIPv4, file helpers"
-status = "covered"
+status = "diverged"
+reason = "BaseURI preserves full compressed IPv6 host identity for 6to4 and IPv4-mapped IPv6 hosts instead of rewriting them to IPv4; all other BaseUri info helpers match PHP fixtures."
 tests = [
   "conformance_test.go::TestConformanceHttpBuilderBase",
+  "security_test.go::TestIPv6OriginIdentity",
   "testdata/conformance/http_builder_base.json#baseuri-same-document-query-order",
   "testdata/conformance/http_builder_base.json#baseuri-idn-and-ipv4",
   "testdata/conformance/http_builder_base.json#baseuri-ipv4-hex-has-ipv4",
@@ -720,6 +731,7 @@ upstream = "UriTemplate::withDefaultVariables(), getDefaultVariables(), getVaria
 status = "covered"
 tests = [
   "conformance_test.go::TestConformanceUriTemplate",
+  "template_test.go::TestTemplateDefaultVariablesAccessor",
   "testdata/conformance/uri_template.json#template-defaults-and-base-uri",
 ]
 
@@ -738,7 +750,8 @@ tests = [
 [[ability]]
 id = "template.extract_typed"
 upstream = "ExtractionResult typed getters (string, strings, integer, integers, float, floats, boolean, booleans, host, hosts)"
-status = "covered"
+status = "diverged"
+reason = "Implements string, integer, float, boolean, and host getters (single and slice forms); omits PHP-specific DateTimeImmutable and BackedEnum getters."
 tests = [
   "conformance_test.go::TestConformanceUriTemplate",
   "template_test.go::TestTemplateTypedListCaptures",
@@ -816,7 +829,8 @@ tests = [
 [[ability]]
 id = "url_pattern.result_typed"
 upstream = "UrlPattern\\Result, ComponentResult typed getters (string, integer, float, boolean)"
-status = "covered"
+status = "diverged"
+reason = "Implements string, integer, float, and boolean getters; omits PHP-specific DateTimeImmutable and BackedEnum getters."
 tests = [
   "conformance_test.go::TestConformanceUrlPattern",
   "template_test.go::TestURLPatternTypedCaptures",

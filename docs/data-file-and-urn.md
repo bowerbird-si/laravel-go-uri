@@ -4,13 +4,14 @@ Create and decode RFC 2397 `data:` URIs, convert Unix and Windows paths to `file
 
 ## Data URIs (RFC 2397)
 
-`uri.FromData` and `uri.FromDataString` build validated `data:` URIs. Empty media types default to `text/plain;charset=us-ascii`:
+`uri.FromData` builds a validated `data:` URI from raw bytes (defaulting empty media types to `text/plain;charset=us-ascii`), and `uri.FromDataString` parses an existing `data:` URI string:
 
 ```go
-u, err := uri.FromDataString("Hello, World!")
+u, err := uri.FromData([]byte("Hello, World!"))
 // data:text/plain;charset=us-ascii,Hello%2C%20World%21
 
-raw, err := u.DataBytes()
+parsed, err := uri.FromDataString(u.String())
+raw, err := parsed.DataBytes()
 // raw = []byte("Hello, World!")
 ```
 

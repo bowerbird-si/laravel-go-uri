@@ -25,7 +25,7 @@ u, err := tmpl.Expand(uri.Variables{
 
 - `uri.StringValue("value")` for scalar strings (supports `:maxLength` prefix modifiers on UTF-8 runes).
 - `uri.ListValue("red", "green", "blue")` for ordered lists (supports `*` explode).
-- `uri.AssocValue(uri.KeyValue{Key: "role", Value: "admin"})` for ordered key/value maps (supports `*` explode).
+- `uri.AssocValue(uri.QueryPair{Key: "role", Value: uri.StrPtr("admin")})` for ordered key/value maps (supports `*` explode).
 
 All eight RFC 6570 operators are supported: simple (`{var}`), reserved (`{+var}`), fragment (`{#var}`), label (`{.var}`), path segment (`{/var}`), path parameter (`{;var}`), form query (`{?var}`), and query continuation (`{&var}`).
 
@@ -84,7 +84,7 @@ id := *res.Components["path"].Integer("id")            // 42
 Use `uri.NewURLPatternBuilder()` or `uri.URLPatternBuilderFrom(pattern, baseURL)` when building patterns programmatically or resolving relative path patterns against a base URL:
 
 - Set component patterns with `.Scheme(...)`, `.Host(...)`, `.Port(...)`, `.Path(...)`, `.Query(...)`, `.Fragment(...)`, and `.BaseURL(...)`.
-- Call `.Validate(patternType)` or `.Guard(patternType)` before `.Build(matchMode, patternType)`.
-- Choose `uri.PatternMatchCaseSensitive` or `uri.PatternMatchCaseInsensitive` and `uri.PatternAbsolute` or `uri.PatternRelative`.
+- Call `.Validate()` or `.Guard()` before `.Build(uri.CaseSensitive)` or `.Build(uri.CaseInsensitive)`.
+- Inspect `pattern.Type()` (`uri.PatternAbsolute` or `uri.PatternRelative`) after building.
 
 Because Go's `regexp` package implements RE2, unsupported PCRE backtracking constructs (such as lookarounds or backreferences) fail cleanly at pattern compile time with `uri.ErrSyntax` instead of risking exponential runtime.

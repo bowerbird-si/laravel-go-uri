@@ -234,8 +234,12 @@ func FromWindowsPath(path string) (URI, error) {
 
 // FromRFC8089 parses an RFC 8089 file URI. PHP equivalent: League\Uri\Uri::fromRfc8089.
 func FromRFC8089(s string) (URI, error) {
-	if len(s) > len("file:/") && strings.EqualFold(s[:len("file:/")], "file:/") && s[len("file:/")] != '/' {
-		s = "file:///" + s[len("file:/"):]
+	const prefix = "file:/"
+	if len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix) {
+		path := s[len(prefix):]
+		if !strings.HasPrefix(path, "/") {
+			s = "file:///" + path
+		}
 	}
 	u, err := Parse(s)
 	if err != nil {

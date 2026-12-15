@@ -93,7 +93,7 @@ func (r URIRule) Validate(ctx context.Context, field validation.Field) error {
 				return fieldFailure(field, r.message, "The :attribute must be a valid URI.")
 			}
 		}
-		if _, err := svc.ValidateURI(raw); err == nil {
+		if u, err := svc.ValidateURI(raw); err == nil && hasCanonicalHost(raw, u) {
 			return nil
 		}
 	}
@@ -177,7 +177,7 @@ func (r SafeRedirectRule) Validate(ctx context.Context, field validation.Field) 
 				return fieldFailure(field, r.message, "The :attribute must be a safe redirect target.")
 			}
 		}
-		if _, err := svc.ValidateRedirect(raw); err == nil {
+		if u, err := svc.ValidateRedirect(raw); err == nil && hasCanonicalHost(raw, u) {
 			return nil
 		}
 	}
@@ -255,6 +255,24 @@ func (r TemplateValidationRule) Validate(ctx context.Context, field validation.F
 		}
 	}
 	return fieldFailure(field, r.message, "The :attribute must be a valid URI template.")
+}
+
+// Validation leaves the submitted value unchanged.
+func hasCanonicalHost(raw string, canonical *uri.URI) bool {
+	host := canonical.Host()
+	if host == nil || *host == "" {
+		return true
+	}
+	c, err := uri.ParseComponents(raw)
+	if err != nil || c.Host == nil {
+		return false
+	}
+	for i := range len(*c.Host) {
+		if (*c.Host)[i] >= 128 {
+			return false
+		}
+	}
+	return strings.EqualFold(*c.Host, *host)
 }
 
 func copyList(items []string) []string {

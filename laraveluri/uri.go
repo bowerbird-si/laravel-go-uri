@@ -6,7 +6,6 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -287,9 +286,6 @@ func canonicalHost(host string) (string, error) {
 			strings.HasPrefix(host, "[") != strings.HasSuffix(host, "]") {
 			return "", errInvalidURI
 		}
-		if ip.Is4In6() {
-			return ip.Unmap().String(), nil
-		}
 		return "[" + ip.String() + "]", nil
 	}
 
@@ -298,7 +294,7 @@ func canonicalHost(host string) (string, error) {
 		return "", errInvalidURI
 	}
 	ascii := strings.ToLower(*record.ToASCII())
-	if ip, ok := uri.IPv4ToDecimal(ascii); ok && validIPv4Tail(ascii) {
+	if ip, ok := uri.IPv4ToDecimal(ascii); ok {
 		return ip, nil
 	}
 	hostRecord := uri.ParseHostRecord(&ascii)
@@ -306,18 +302,6 @@ func canonicalHost(host string) (string, error) {
 		return "", errInvalidURI
 	}
 	return ascii, nil
-}
-
-func validIPv4Tail(host string) bool {
-	// The legacy converter also accepts a final part that carries into
-	// preceding octets. Its value must fit in the remaining bytes.
-	labels := strings.Split(strings.TrimSuffix(host, "."), ".")
-	last := labels[len(labels)-1]
-	if last == "0x" {
-		return true
-	}
-	_, err := strconv.ParseUint(last, 0, (5-len(labels))*8)
-	return err == nil
 }
 
 func endsInNumber(host string) bool {

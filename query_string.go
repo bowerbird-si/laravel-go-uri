@@ -429,7 +429,7 @@ func ConvertQueryPairs(pairs []QueryPair, modes ...QueryExtractMode) (map[string
 
 // ComposeQuery serializes nested string-keyed maps and lists as bracketed query pairs. PHP equivalent: League\Uri\QueryString::compose.
 func ComposeQuery(data map[string]any, modes ...QueryComposeMode) (*string, error) {
-	return ComposeQueryWithConverter(data, RFC3986Query(), modes...)
+	return ComposeQueryWithConverter(data, RFC1738Query(), modes...)
 }
 
 // ComposeQueryWithConverter serializes nested data with the selected query encoding.

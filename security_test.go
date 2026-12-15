@@ -11,14 +11,14 @@ func TestAuthorityConfusion(t *testing.T) {
 		"https://good.test@@evil.test/", "https://evil.test\\@good.test/", "https://good.test\\evil.test/",
 		"https://good.test%40evil.test/", "https://good.test%2Fevil.test/", "https://good.test／evil.test/",
 		"https://good.test＠evil.test/", "https://[2001:db8::1%25eth0]/", "https://[fe80::1%25eth%2f0]/",
-		"https://[fe80::1%25eth%40evil]/", "https://[fe80::1%eth0]/",
+		"https://[fe80::1%25eth%40evil]/", "https://[::ffff:169.254.1.1%25eth0]/", "https://[fe80::1%eth0]/",
 		"https://good.test/\r\nbad", "https://good.test/x\x00", "https://good.test/x\x7f", " https://good.test/", "https://good.test/ ",
 	} {
 		if _, err := Parse(s); !errors.Is(err, ErrSyntax) {
 			t.Errorf("Parse(%q) error = %v", s, err)
 		}
 	}
-	for _, s := range []string{"http://0177.0.0.1", "http://0x7f000001", "http://2130706433", "http://127.1.", "http://127%2e0%2e0%2e1", "http://127。0。0。1", "http://[::ffff:127.0.0.1]", "http://[2002:7f00:0001::]"} {
+	for _, s := range []string{"http://0177.0.0.1", "http://0x7f000001", "http://2130706433", "http://127.1.", "http://127%2e0%2e0%2e1", "http://127。0。0。1"} {
 		if got := value(requireURI(t, s).Origin()); got != "http://127.0.0.1" {
 			t.Errorf("origin for %q = %q", s, got)
 		}
@@ -28,6 +28,29 @@ func TestAuthorityConfusion(t *testing.T) {
 		t.Fatal("incorrect host or origin")
 	}
 	requireURI(t, "https://[febf::1%25eth0]/")
+	requireURI(t, "https://[fe80::1%25eth0]/")
+}
+
+func TestIPv6OriginIdentity(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"[2002:7f00:1::1]", "[2002:7f00:1::2]"},
+		{"[::ffff:127.0.0.1]", "127.0.0.1"},
+	} {
+		left, right := "http://"+pair[0]+"/", "http://"+pair[1]+"/"
+		for i, raw := range []string{left, right} {
+			u := requireURI(t, raw)
+			if got := value(u.Origin()); got != "http://"+pair[i] {
+				t.Errorf("origin for %q = %q", raw, got)
+			}
+			base, err := NewBaseURI(raw)
+			if err != nil || value(base.Host()) != pair[i] {
+				t.Errorf("base for %q = %v, %v", raw, base, err)
+			}
+		}
+		if !requireURI(t, left).IsCrossOrigin(right) || !requireURI(t, right).IsCrossOrigin(left) {
+			t.Errorf("expected cross-origin comparison for %q and %q", left, right)
+		}
+	}
 }
 
 func TestRedirectAndPathGuards(t *testing.T) {

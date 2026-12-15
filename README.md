@@ -48,17 +48,20 @@ Follows [league/uri](https://github.com/thephpleague/uri) 7.10.1 (commit `c376d3
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| full | 64 | 64 | 0 | 0 | 323 | 2026-12-15 |
+| full | 64 | 56 | 8 | 0 | 323 | 2026-12-15 |
 
 Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-uri/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
 
 ## Differences from PHP
 
-- **Credential-free error messages:** Go errors return `*uri.Error` with an operation name and static category (`ErrSyntax`, `ErrConversionFailed`, `ErrTemplateExpansion`, `ErrTemplateExtraction`, `ErrLimitExceeded`) while omitting raw URI inputs that may contain passwords.
-- **Default IDNA hyphen checks:** The default UTS #46 profile checks ASCII label hyphens. Passing an explicit `uri.IDNAOption` set permits plain ASCII edge hyphens as PHP does.
-- **Bounded extraction and nesting:** `Template.Extract` enforces a backtracking budget and `ExtractQuery` enforces a maximum bracket nesting depth (`uri.ErrLimitExceeded`).
-- **RE2 regular expressions in `URLPattern`:** Custom regex groups compile with Go's linear-time RE2 engine rather than PCRE, rejecting lookarounds and backreferences at compile time with `uri.ErrSyntax`.
+- **Origin and `BaseURI` IPv6 identity (`uri.origin`, `base_uri.info`):** `URI.Origin()`, `BaseURI`, and `laraveluri` preserve full compressed IPv6 identity for 6to4 (`[2002:...]`) and IPv4-mapped IPv6 (`[::ffff:...]`) hosts instead of collapsing them to IPv4.
+- **IPv4 bounds and round-trip hex (`ipv4.convert`):** `IPv4ToDecimal` enforces WHATWG remaining-byte bounds on the final label without carry, and `IPv4ToHex` formats a zero-padded 8-digit hexadecimal integer (`0x%08x`) so it round-trips safely via `IPv4ToDecimal`.
+- **Control-byte rejection in `DecodeAll` (`encoder.decode`):** `DecodeAll` rejects percent-encoded C0 control bytes including `%00` (NUL) with `uri.ErrSyntax`.
+- **Default IDNA hyphen checks (`idna.to_ascii`):** The default UTS #46 profile checks ASCII label hyphens. Passing explicit `uri.IDNAOption` flags permits plain-ASCII edge hyphens as PHP does.
+- **Deterministic key order in `ComposeQuery` (`query_string.compose`):** `ComposeQuery` defaults to RFC 1738 encoding like PHP and sorts Go map keys deterministically; callers needing explicit pair order use `BuildQuery`.
+- **Typed extraction getters (`template.extract_typed`, `url_pattern.result_typed`):** Implements string, integer, float, boolean, and host getters, omitting PHP-specific `DateTimeImmutable` and `BackedEnum` getters.
+- **Credential-free errors, resource bounds, and RE2:** Go errors return `*uri.Error` with a static category without echoing raw URI inputs; `Template.Extract` meters search steps and bytes scanned and `ExtractQuery` caps bracket nesting depth (`uri.ErrLimitExceeded`); `URLPattern` compiles custom regex groups with Go's linear-time RE2 engine.
 - **Scope:** `league/uri-components` (query and path modifier value objects) is out of scope for `v0.1.0`.
 
 ## Installation and configuration
@@ -78,7 +81,7 @@ Import `github.com/bowerbird-si/laravel-go-uri` for the framework-free core pack
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-55 tests · 323 PHP fixtures · 9 fuzz targets (counted by `kit readme`)
+64 tests · 323 PHP fixtures · 14 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

@@ -137,4 +137,48 @@ func TestDocsSnippetsURNAndURLPattern(t *testing.T) {
 	if err != nil || rebuilt == nil || *rebuilt != "a=1&flag&b=hello%20world" {
 		t.Fatalf("BuildQuery = %v, %v", rebuilt, err)
 	}
+
+	// Verify guide snippets for AssocValue, URLPatternBuilder, FromData/FromDataString, ResolveString, and IDNAToASCII.
+	assocTmpl, err := uri.ParseTemplate("https://example.test/users{?filter*}")
+	if err != nil {
+		t.Fatalf("ParseTemplate assoc: %v", err)
+	}
+	assocURI, err := assocTmpl.Expand(uri.Variables{
+		"filter": uri.AssocValue(uri.QueryPair{Key: "role", Value: uri.StrPtr("admin")}),
+	})
+	if err != nil || assocURI.String() != "https://example.test/users?role=admin" {
+		t.Fatalf("assocURI = %v, %v", assocURI, err)
+	}
+
+	builtPattern, err := uri.NewURLPatternBuilder().
+		Scheme("https").
+		Host("example.test").
+		Path("/books/:id").
+		Build(uri.CaseSensitive)
+	if err != nil || builtPattern.Type() != uri.PatternAbsolute || !builtPattern.Match("https://example.test/books/42") {
+		t.Fatalf("builtPattern = %v, err=%v", builtPattern, err)
+	}
+
+	dataURI, err := uri.FromData([]byte("Hello, World!"))
+	if err != nil {
+		t.Fatalf("FromData: %v", err)
+	}
+	parsedData, err := uri.FromDataString(dataURI.String())
+	if err != nil {
+		t.Fatalf("FromDataString: %v", err)
+	}
+	raw, err := parsedData.DataBytes()
+	if err != nil || string(raw) != "Hello, World!" {
+		t.Fatalf("DataBytes = %q, %v", string(raw), err)
+	}
+
+	resolvedStr, err := uri.ResolveString("http:g", "http://a/b/c/d;p?q")
+	if err != nil || resolvedStr != "http:g" {
+		t.Fatalf("ResolveString = %q, %v", resolvedStr, err)
+	}
+
+	idnaRes := uri.IDNAToASCII("-example.test", uri.IDNA2008ASCIIOptions)
+	if idnaRes.HasErrors() || idnaRes.Domain() != "-example.test" {
+		t.Fatalf("IDNAToASCII explicit options = %+v", idnaRes)
+	}
 }

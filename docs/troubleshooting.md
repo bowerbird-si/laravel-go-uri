@@ -10,7 +10,7 @@ Diagnose common parsing errors, port boundary differences, IDNA validation failu
 
 ## `URI.Resolve("http:g")` returns `ErrSyntax` while `ResolveString` succeeds
 
-- **Symptom:** `base.Resolve("http:g")` returns `uri.ErrSyntax`, whereas `uri.ResolveString("http:g", uri.StrPtr(base.String()))` returns `"http:g"`.
+- **Symptom:** `base.Resolve("http:g")` returns `uri.ErrSyntax`, whereas `uri.ResolveString("http:g", base.String())` returns `"http:g"`.
 - **Cause:** RFC 3986 §5.4 defines `"http:g"` as a strict resolution result with scheme `http` and no authority. `uri.ResolveString` (like PHP's `UriString::resolve`) returns the RFC 3986 string, while `URI.Resolve` constructs a `URI` and enforces `http`'s scheme rule requiring a non-empty host.
 - **Fix:** Use `uri.ResolveString` when you want pure RFC 3986 string resolution without scheme-specific validation.
 
@@ -24,7 +24,7 @@ Diagnose common parsing errors, port boundary differences, IDNA validation failu
 
 - **Symptom:** `uri.IDNAToASCII("-example.test")` reports an error by default.
 - **Cause:** The default UTS #46 profile checks ASCII label hyphens for stricter hostname safety.
-- **Fix:** Pass explicit `uri.IDNAOption` flags (for example `uri.IDNA2008ASCIIOptions()` without hyphen checks via `uri.IDNAToASCIIWithOptions`) if you need PHP's permissive plain-ASCII edge-hyphen handling.
+- **Fix:** Pass explicit `uri.IDNAOption` flags (for example `uri.IDNAToASCII("-example.test", uri.IDNA2008ASCIIOptions)`) if you need PHP's permissive plain-ASCII edge-hyphen handling.
 
 ## `laraveluri.RedirectRule()` rejects a seemingly valid redirect target
 

@@ -36,11 +36,11 @@ func (u URI) IsRelativePath() bool {
 func (u URI) IsOpaque() bool { return u.IsAbsolute() && !u.HasHost() }
 
 func canonicalOriginHost(host string) string {
+	if strings.HasPrefix(host, "[") {
+		return IPv6Compress(host)
+	}
 	if v, ok := IPv4ToDecimal(host); ok {
 		return v
-	}
-	if IsIPv6(host) {
-		return IPv6Compress(host)
 	}
 	return host
 }
