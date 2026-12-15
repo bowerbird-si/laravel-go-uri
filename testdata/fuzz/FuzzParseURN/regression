@@ -1,0 +1,2 @@
+go test fuzz v1
+string("urn:EXAMPLE:a%2db?+r?=q#f")

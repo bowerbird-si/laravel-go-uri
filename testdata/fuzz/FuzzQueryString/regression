@@ -1,0 +1,2 @@
+go test fuzz v1
+string("foo%5B%5D=1&foo%5B2%5D=2&flag")

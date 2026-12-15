@@ -1,0 +1,4 @@
+go test fuzz v1
+string("/{value}/end{?key}")
+string("foo/end/bar")
+string("a&b")
