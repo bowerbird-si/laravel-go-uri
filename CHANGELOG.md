@@ -6,6 +6,8 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-15
+
 ### Changed
 
 - Reworded PHP parity differences in `parity.toml`, `README.md`, `docs/migrating-from-php.md`, and `docs/troubleshooting.md` to use neutral language describing Go behaviour.
