@@ -53,8 +53,8 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 
 ## Differences from PHP
 
-- **Origin and `BaseURI` IPv6 identity (`uri.origin`, `base_uri.info`):** `URI.Origin()`, `BaseURI`, and `laraveluri` preserve full compressed IPv6 identity for 6to4 (`[2002:...]`) and IPv4-mapped IPv6 (`[::ffff:...]`) hosts instead of collapsing them to IPv4.
-- **IPv4 bounds and round-trip hex (`ipv4.convert`):** `IPv4ToDecimal` enforces WHATWG remaining-byte bounds on the final label without carry, and `IPv4ToHex` formats a zero-padded 8-digit hexadecimal integer (`0x%08x`) so it round-trips safely via `IPv4ToDecimal`.
+- **Origin and `BaseURI` IPv6 identity (`uri.origin`, `base_uri.info`):** `URI.Origin()`, `BaseURI`, and `laraveluri` preserve the full compressed IPv6 host for 6to4 (`[2002:...]`) and IPv4-mapped IPv6 (`[::ffff:...]`) origins instead of rewriting them to IPv4.
+- **IPv4 bounds and round-trip hex (`ipv4.convert`):** `IPv4ToDecimal` enforces WHATWG remaining-byte bounds on the final label without carry, and `IPv4ToHex` formats a zero-padded 8-digit hexadecimal integer (`0x%08x`) so it round-trips via `IPv4ToDecimal`.
 - **Control-byte rejection in `DecodeAll` (`encoder.decode`):** `DecodeAll` rejects percent-encoded C0 control bytes including `%00` (NUL) with `uri.ErrSyntax`.
 - **Default IDNA hyphen checks (`idna.to_ascii`):** The default UTS #46 profile checks ASCII label hyphens. Passing explicit `uri.IDNAOption` flags permits plain-ASCII edge hyphens as PHP does.
 - **Deterministic key order in `ComposeQuery` (`query_string.compose`):** `ComposeQuery` defaults to RFC 1738 encoding like PHP and sorts Go map keys deterministically; callers needing explicit pair order use `BuildQuery`.

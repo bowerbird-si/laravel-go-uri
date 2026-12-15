@@ -204,7 +204,7 @@ id = "encoder.decode"
 upstream = "Encoder::decodeAll(), decodeNecessary(), decodeUnreservedCharacters()"
 status = "diverged"
 core = true
-reason = "DecodeAll rejects percent-encoded C0 control bytes including %00 (NUL) with ErrSyntax for defence in depth; all non-control decoding matches PHP fixtures."
+reason = "DecodeAll rejects percent-encoded C0 control bytes including %00 (NUL) with ErrSyntax; all non-control decoding matches PHP fixtures."
 tests = [
   "conformance_test.go::TestConformanceEncoder",
   "security_test.go::TestCredentialRedactionAndControls",
@@ -285,7 +285,7 @@ id = "ipv4.convert"
 upstream = "IPv4\\Converter::isIpv4(), toDecimal(), toOctal(), toHexadecimal()"
 status = "diverged"
 core = true
-reason = "IPv4ToHex formats a zero-padded 8-digit 32-bit hexadecimal integer (0x%08x) so hex output round-trips safely via IPv4ToDecimal, and IPv4ToDecimal enforces WHATWG remaining-byte bounds on the final label without carry; all other IPv4 conversions match PHP fixtures."
+reason = "IPv4ToHex formats a zero-padded 8-digit 32-bit hexadecimal integer (0x%08x) so hex output round-trips via IPv4ToDecimal, and IPv4ToDecimal enforces WHATWG remaining-byte bounds on the final label without carry; all other IPv4 conversions match PHP fixtures."
 tests = [
   "conformance_test.go::TestConformanceHostAndIP",
   "uri_test.go::TestEncoderHostAndIP",
@@ -516,7 +516,7 @@ id = "uri.origin"
 upstream = "Uri::getOrigin(), isSameOrigin($uri), isCrossOrigin($uri)"
 status = "diverged"
 core = true
-reason = "Preserves full compressed IPv6 host identity for 6to4 and IPv4-mapped IPv6 origins instead of collapsing them to IPv4, preventing cross-endpoint origin confusion."
+reason = "Preserves the full compressed IPv6 host for 6to4 and IPv4-mapped IPv6 origins instead of rewriting them to IPv4."
 tests = [
   "conformance_test.go::TestConformanceUri",
   "security_test.go::TestIPv6OriginIdentity",

@@ -6,6 +6,10 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+### Changed
+
+- Reworded PHP parity differences in `parity.toml`, `README.md`, `docs/migrating-from-php.md`, and `docs/troubleshooting.md` to use neutral language describing Go behaviour.
+
 ## [0.1.0] - 2026-12-15
 
 Requires Go 1.27 and `go.laravel.com` v0.3.0 (adapter only; root `uri` package is framework-free).

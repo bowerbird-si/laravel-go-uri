@@ -23,8 +23,8 @@ Diagnose common parsing errors, port boundary differences, IDNA validation failu
 ## `IDNAToASCII` reports a hyphen error on plain ASCII labels
 
 - **Symptom:** `uri.IDNAToASCII("-example.test")` reports an error by default.
-- **Cause:** The default UTS #46 profile checks ASCII label hyphens for stricter hostname safety.
-- **Fix:** Pass explicit `uri.IDNAOption` flags (for example `uri.IDNAToASCII("-example.test", uri.IDNA2008ASCIIOptions)`) if you need PHP's permissive plain-ASCII edge-hyphen handling.
+- **Cause:** The default UTS #46 profile enables ASCII label hyphen checks.
+- **Fix:** Pass explicit `uri.IDNAOption` flags (for example `uri.IDNAToASCII("-example.test", uri.IDNA2008ASCIIOptions)`) to permit plain-ASCII edge hyphens.
 
 ## `laraveluri.RedirectRule()` rejects a seemingly valid redirect target
 
