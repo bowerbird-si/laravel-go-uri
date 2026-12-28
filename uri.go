@@ -10,7 +10,7 @@ import (
 )
 
 // Version identifies this Go port's release. PHP equivalent: the league/uri Composer package version.
-const Version = "0.1.0"
+const Version = "0.3.0"
 
 // URI is an immutable RFC 3986 URI reference. PHP equivalent: League\Uri\Uri.
 type URI struct {

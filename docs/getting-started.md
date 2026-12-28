@@ -5,7 +5,7 @@ Install `laravel-go-uri`, parse and normalise RFC 3986/3987 URIs with the core p
 ## Prerequisites
 
 - Go 1.27 or newer (minimum version declared in `go.mod`).
-- For the `laraveluri` adapter only: Laravel for Go (`go.laravel.com`) `v0.3.0`. The root `uri` package imports only the Go standard library and `golang.org/x/net/idna`.
+- For the `laraveluri` adapter only: Laravel for Go (`go.laravel.com`) `v0.7.0`. The root `uri` package imports only the Go standard library and `golang.org/x/net/idna`.
 
 ## Install
 
